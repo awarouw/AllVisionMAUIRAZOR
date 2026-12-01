@@ -1,0 +1,179 @@
+@page "/"
+@inject IAuthorizationDataService Data
+
+<PageTitle>Dashboard Otorisasi</PageTitle>
+
+<!-- Command bar -->
+<div class="command-bar">
+    <button class="cmd" @onclick="LoadAsync" disabled="@busy">⟳ Refresh</button>
+    <button class="cmd">＋ Baru</button>
+    <button class="cmd">⇩ Ekspor</button>
+    <div class="cmd-search">
+        <input type="search" placeholder="Cari pengguna, role, departemen"
+               @bind="Search" @bind:event="oninput" />
+    </div>
+    <span class="refresh-info">@lastRefresh</span>
+</div>
+
+<div class="page">
+    <h1 class="page-title">Ringkasan Otorisasi</h1>
+
+    @if (busy && kpis.Count == 0)
+    {
+        <p class="muted">Memuat data…</p>
+    }
+    else
+    {
+        <!-- KPI tiles -->
+        <section class="kpi-grid">
+            @foreach (var k in kpis)
+            {
+                <div class="card kpi @k.Tone">
+                    <div class="kpi-caption">@k.Title</div>
+                    <div class="kpi-value">@k.Value</div>
+                    <div class="kpi-caption">@k.Caption</div>
+                </div>
+            }
+        </section>
+
+        <div class="two-col">
+            <!-- Pengguna per peran -->
+            <section class="card">
+                <h2 class="card-title">Pengguna per Peran</h2>
+                @foreach (var r in roleStats)
+                {
+                    <div class="bar-row">
+                        <span class="bar-label">@r.RoleId</span>
+                        <div class="bar-track">
+                            <div class="bar-fill" style="width:@((r.Share * 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%"></div>
+                        </div>
+                        <span class="bar-value">@r.UserCount</span>
+                    </div>
+                }
+            </section>
+
+            <!-- Matriks hak akses -->
+            <section class="card">
+                <h2 class="card-title">Matriks Hak Akses per Peran</h2>
+                <table class="grid">
+                    <thead>
+                        <tr><th>Peran</th><th>Objek</th><th>Insert</th><th>Modify</th><th>Delete</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var r in roleStats)
+                        {
+                            <tr>
+                                <td><strong>@r.RoleId</strong></td>
+                                <td>@r.ObjectCount</td>
+                                <td>@r.InsertCount</td>
+                                <td>@r.ModifyCount</td>
+                                <td class="danger">@r.DeleteCount</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </section>
+        </div>
+
+        <!-- Daftar pengguna -->
+        <section class="card">
+            <h2 class="card-title">Pengguna Terbaru Diubah <span class="muted">(@FilteredUsers.Count)</span></h2>
+            <table class="grid">
+                <thead>
+                    <tr><th>User ID</th><th>Nama</th><th>Email</th><th>Dept</th><th>Peran</th><th>Status</th><th>Diubah</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var u in FilteredUsers)
+                    {
+                        <tr>
+                            <td class="link">@u.UserId</td>
+                            <td>@u.UserName</td>
+                            <td class="muted">@u.Email</td>
+                            <td>@u.Department</td>
+                            <td>@u.Role</td>
+                            <td>
+                                <span class="pill @(u.Blocked ? "pill-bad" : "pill-ok")">@(u.Blocked ? "Diblokir" : "Aktif")</span>
+                            </td>
+                            <td class="muted">@u.Modified</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </section>
+    }
+</div>
+
+@code {
+    record Kpi(string Title, string Value, string Caption, string Tone);
+    record RoleStat(string RoleId, int UserCount, double Share, int ObjectCount, int InsertCount, int ModifyCount, int DeleteCount);
+    record UserRow(string UserId, string UserName, string Email, string Department, string Role, bool Blocked, string Modified);
+
+    readonly List<Kpi> kpis = new();
+    readonly List<RoleStat> roleStats = new();
+    List<UserRow> users = new();
+    bool busy;
+    string lastRefresh = "";
+    string search = "";
+
+    string Search
+    {
+        get => search;
+        set => search = value ?? "";
+    }
+
+    List<UserRow> FilteredUsers => users
+        .Where(u => search.Length == 0
+                 || u.UserId.Contains(search, StringComparison.OrdinalIgnoreCase)
+                 || u.UserName.Contains(search, StringComparison.OrdinalIgnoreCase)
+                 || u.Role.Contains(search, StringComparison.OrdinalIgnoreCase)
+                 || u.Department.Contains(search, StringComparison.OrdinalIgnoreCase))
+        .Take(50)
+        .ToList();
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    async Task LoadAsync()
+    {
+        if (busy) return;
+        busy = true;
+        try
+        {
+            var allUsers = await Data.GetUsersAsync();
+            var roles = await Data.GetRolesAsync();
+            var userRoles = await Data.GetUserRolesAsync();
+            var objects = await Data.GetObjectsAsync();
+            var perms = await Data.GetPermissionsAsync();
+
+            kpis.Clear();
+            kpis.Add(new("Total Pengguna", allUsers.Count.ToString(), "Terdaftar di sistem", "tone-blue"));
+            kpis.Add(new("Pengguna Aktif", allUsers.Count(u => u.Blocked == 0).ToString(), "Tidak diblokir", "tone-green"));
+            kpis.Add(new("Diblokir", allUsers.Count(u => u.Blocked == 1).ToString(), "Perlu ditinjau", "tone-red"));
+            kpis.Add(new("Wajib Ganti Password", allUsers.Count(u => u.MustChangePassword == 1).ToString(), "Menunggu tindakan", "tone-orange"));
+            kpis.Add(new("Peran", roles.Count.ToString(), "Role terdefinisi", "tone-blue"));
+            kpis.Add(new("Objek Sistem", objects.Count.ToString(), "Halaman & laporan", "tone-blue"));
+
+            roleStats.Clear();
+            foreach (var r in roles)
+            {
+                int uc = userRoles.Count(x => x.RoleID == r.RoleId);
+                var rp = perms.Where(p => p.RoleId == r.RoleId).ToList();
+                roleStats.Add(new(r.RoleId, uc,
+                    allUsers.Count == 0 ? 0 : (double)uc / allUsers.Count,
+                    rp.Count,
+                    rp.Count(p => p.InsertData == 1),
+                    rp.Count(p => p.ModifyData == 1),
+                    rp.Count(p => p.DeleteData == 1)));
+            }
+
+            var roleByUser = userRoles.GroupBy(x => x.UserId).ToDictionary(g => g.Key, g => g.First().RoleID);
+            users = allUsers.OrderByDescending(u => u.LastModifiedTime)
+                .Select(u => new UserRow(u.UserId, u.UserName, u.EMailAddress, u.DepartmentCode,
+                    roleByUser.GetValueOrDefault(u.UserId, "-"), u.Blocked == 1,
+                    u.LastModifiedTime.ToString("dd MMM yyyy")))
+                .ToList();
+
+            lastRefresh = $"Diperbarui {DateTime.Now:HH:mm}";
+        }
+        finally { busy = false; }
+    }
+}

@@ -1,0 +1,271 @@
+@page "/dashboard"
+@using AllVision.Mobile.Services
+@inject IApiClient ApiClient
+@inject NavigationManager Navigation
+@implements IAsyncDisposable
+
+<div class="container-fluid">
+    @if (string.IsNullOrEmpty(currentUserId))
+    {
+        <div class="alert alert-warning mt-4">
+            <p>Not authenticated. <a href="/login">Please login</a></p>
+        </div>
+    }
+    else
+    {
+        <!-- Header -->
+        <div class="row mt-4 mb-4">
+            <div class="col-md-8">
+                <h1>Dashboard</h1>
+                <p class="text-muted">Welcome back!</p>
+            </div>
+            <div class="col-md-4 text-end">
+                <button class="btn btn-outline-danger" @onclick="HandleLogout">Logout</button>
+            </div>
+        </div>
+
+        @if (!string.IsNullOrEmpty(errorMessage))
+        {
+            <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                @errorMessage
+                <button type="button" class="btn-close" @onclick="() => errorMessage = string.Empty"></button>
+            </div>
+        }
+
+        @if (isLoading)
+        {
+            <div class="d-flex justify-content-center mt-5">
+                <div class="spinner-border" role="status">
+                    <span class="visually-hidden">Loading...</span>
+                </div>
+            </div>
+        }
+        else if (userPermissions != null)
+        {
+            <!-- User Info Card -->
+            <div class="row mb-4">
+                <div class="col-md-6">
+                    <div class="card">
+                        <div class="card-body">
+                            <h5 class="card-title">User Information</h5>
+                            <dl class="row">
+                                <dt class="col-sm-4">User ID:</dt>
+                                <dd class="col-sm-8">@userPermissions.UserId</dd>
+
+                                <dt class="col-sm-4">Name:</dt>
+                                <dd class="col-sm-8">@userPermissions.UserName</dd>
+
+                                <dt class="col-sm-4">Roles:</dt>
+                                <dd class="col-sm-8">
+                                    @if (userPermissions.Roles.Count > 0)
+                                    {
+                                        @string.Join(", ", userPermissions.Roles)
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">No roles assigned</span>
+                                    }
+                                </dd>
+                            </dl>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-6">
+                    <div class="card">
+                        <div class="card-body">
+                            <h5 class="card-title">Session Info</h5>
+                            <dl class="row">
+                                <dt class="col-sm-4">Status:</dt>
+                                <dd class="col-sm-8">
+                                    <span class="badge bg-success">Authenticated</span>
+                                </dd>
+
+                                <dt class="col-sm-4">Login Time:</dt>
+                                <dd class="col-sm-8">@loginTime.ToString("g")</dd>
+
+                                <dt class="col-sm-4">Permissions:</dt>
+                                <dd class="col-sm-8">@userPermissions.Permissions.Count</dd>
+                            </dl>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Permissions Section -->
+            @if (userPermissions.Permissions.Count > 0)
+            {
+                <div class="row mb-4">
+                    <div class="col-12">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5 class="mb-0">Object Permissions</h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="table-responsive">
+                                    <table class="table table-hover table-sm">
+                                        <thead class="table-light">
+                                            <tr>
+                                                <th>Object</th>
+                                                <th class="text-center">Read</th>
+                                                <th class="text-center">Insert</th>
+                                                <th class="text-center">Modify</th>
+                                                <th class="text-center">Delete</th>
+                                                <th class="text-center">Execute</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (var perm in userPermissions.Permissions)
+                                            {
+                                                <tr>
+                                                    <td>
+                                                        <strong>@perm.ObjectDesc</strong>
+                                                        <br/>
+                                                        <small class="text-muted">@perm.ObjectId</small>
+                                                    </td>
+                                                    <td class="text-center">
+                                                        @if (perm.CanRead)
+                                                        {
+                                                            <span class="badge bg-success">✓</span>
+                                                        }
+                                                        else
+                                                        {
+                                                            <span class="badge bg-secondary">✗</span>
+                                                        }
+                                                    </td>
+                                                    <td class="text-center">
+                                                        @if (perm.CanInsert)
+                                                        {
+                                                            <span class="badge bg-success">✓</span>
+                                                        }
+                                                        else
+                                                        {
+                                                            <span class="badge bg-secondary">✗</span>
+                                                        }
+                                                    </td>
+                                                    <td class="text-center">
+                                                        @if (perm.CanModify)
+                                                        {
+                                                            <span class="badge bg-success">✓</span>
+                                                        }
+                                                        else
+                                                        {
+                                                            <span class="badge bg-secondary">✗</span>
+                                                        }
+                                                    </td>
+                                                    <td class="text-center">
+                                                        @if (perm.CanDelete)
+                                                        {
+                                                            <span class="badge bg-success">✓</span>
+                                                        }
+                                                        else
+                                                        {
+                                                            <span class="badge bg-secondary">✗</span>
+                                                        }
+                                                    </td>
+                                                    <td class="text-center">
+                                                        @if (perm.CanExecute)
+                                                        {
+                                                            <span class="badge bg-success">✓</span>
+                                                        }
+                                                        else
+                                                        {
+                                                            <span class="badge bg-secondary">✗</span>
+                                                        }
+                                                    </td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="alert alert-info">
+                    <p>No permissions assigned to your account.</p>
+                </div>
+            }
+        }
+        else if (!isLoading && userPermissions == null)
+        {
+            <div class="alert alert-warning">
+                <p>Unable to load user permissions. <a href="/login">Please login again</a></p>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    private string? currentUserId;
+    private UserPermissionsDto? userPermissions;
+    private string errorMessage = string.Empty;
+    private bool isLoading = true;
+    private DateTime loginTime = DateTime.Now;
+
+    protected override async Task OnInitializedAsync()
+    {
+        currentUserId = Preferences.Get("current_user_id", string.Empty);
+
+        if (string.IsNullOrEmpty(currentUserId))
+        {
+            // Not authenticated, redirect to login
+            Navigation.NavigateTo("/login");
+            return;
+        }
+
+        // Check if still have valid token
+        if (!ApiClient.IsAuthenticated)
+        {
+            Navigation.NavigateTo("/login");
+            return;
+        }
+
+        await LoadUserPermissions();
+    }
+
+    private async Task LoadUserPermissions()
+    {
+        try
+        {
+            isLoading = true;
+            userPermissions = await ApiClient.GetUserPermissionsAsync(currentUserId!);
+
+            if (userPermissions == null)
+            {
+                errorMessage = "Failed to load user permissions";
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error loading permissions: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task HandleLogout()
+    {
+        try
+        {
+            await ApiClient.LogoutAsync();
+            Preferences.Remove("current_user_id");
+            Navigation.NavigateTo("/login");
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Logout error: {ex.Message}";
+        }
+    }
+
+    async ValueTask IAsyncDisposable.DisposeAsync()
+    {
+        // Cleanup if needed
+        await ValueTask.CompletedTask;
+    }
+}

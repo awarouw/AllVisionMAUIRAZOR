@@ -1,0 +1,37 @@
+// This file contains sample migration commands for database setup
+// Execute these commands in Package Manager Console or terminal
+
+/*
+DOTNET CLI COMMANDS:
+
+1. Create Initial Migration:
+   dotnet ef migrations add InitialCreate -p AllVision.Api
+
+2. Update Database:
+   dotnet ef database update -p AllVision.Api
+
+3. Add Another Migration:
+   dotnet ef migrations add AddNewFeature -p AllVision.Api
+
+4. Remove Last Migration (if not applied):
+   dotnet ef migrations remove -p AllVision.Api
+
+5. Generate SQL Script:
+   dotnet ef migrations script -o script.sql -p AllVision.Api
+
+PACKAGE MANAGER CONSOLE COMMANDS:
+
+1. Set Default Project to AllVision.Api
+
+2. Add Initial Migration:
+   Add-Migration InitialCreate
+
+3. Update Database:
+   Update-Database
+
+4. Remove Last Migration:
+   Remove-Migration
+*/
+
+// The migrations folder will be auto-generated in the AllVision.Api project
+// after running the first migration command

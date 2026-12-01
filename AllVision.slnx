@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="AllVision.Api/AllVision.Api.csproj" />
+  <Project Path="AllVision.Mobile/AllVision.Mobile.csproj">
+    <Deploy Solution="Debug|*" />
+  </Project>
+</Solution>
